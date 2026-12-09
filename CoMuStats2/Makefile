@@ -1,27 +1,24 @@
+# Makefile for CoMuStats
+#
+#   make                          # libsequence installed in $(HOME)/local
+#   make LIBSEQ=/usr/local        # or somewhere else
+#   make static                   # a static binary that runs on other Linux machines
+#
+# CoMuStats needs libsequence 1.8.x (not 1.9 or later): see install_libsequence.sh
 
-# Makefile for the sequential version
+LIBSEQ   ?= $(HOME)/local
+CXX      ?= g++
+CXXFLAGS ?= -std=c++11 -O2 -Wall
+INCLUDE   = -I$(LIBSEQ)/include
+LIBS      = -L$(LIBSEQ)/lib -lsequence -lz
 
-CC = g++ 
+CoMuStats: comustats.cc
+	$(CXX) $(CXXFLAGS) $(INCLUDE) -o $@ $< $(LIBS) -Wl,-rpath,$(LIBSEQ)/lib
 
-CFLAGS = -std=c++11 -Wall  -g
+static: comustats.cc
+	$(CXX) $(CXXFLAGS) $(INCLUDE) -o CoMuStats $< $(LIBS) -static
 
-LIBRARIES = -lm -lsequence -lz -static
-
-INCLUDE = -I/usr/local/include/Sequence
-
-EXECNAME = CoMuStats
-
-OBJS = comustats.o
-
-HFILE = 
-
-all: $(EXECNAME)
-
-CoMuStats : $(OBJS) $(HFILE)
-	$(CC) $(CFLAGS) -o $(EXECNAME) $(OBJS)  $(INCLUDE)  $(LIBRARIES)
-
-comustats.o: comustats.cc
-	$(CC) $(CFLAGS) -c comustats.cc
 clean:
-	rm -f $(EXECNAME)
-	rm -f $(OBJS)
+	rm -f CoMuStats
+
+.PHONY: static clean
