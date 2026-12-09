@@ -6,7 +6,8 @@
     can no longer be misaligned (in 3.1, -div, -npop and -maxdis shifted them).
   - ms input: loci with 0 segregating sites are reported instead of silently
     stopping the run; -outgroup works; -sfs has one column per sample size
-    (it wrote past the end of its array); scrm/msms extra lines are skipped.
+    (it wrote past the end of its array); scrm/msms extra lines are skipped;
+    -input - reads standard input (a pipe); haplotypes may contain N.
   - FASTA input: -div no longer crashes on N (Kimura's distance is computed
     here, on sites where both sequences have A, C, G or T); the per-population
     divergence was always printed as 0; AverageDivergence accumulated across
@@ -170,7 +171,9 @@ static void usage()
 "CoMuStats -input <file> [options]\n\n"
 "Prints summary statistics, one line per data set (tab-separated).\n\n"
 "-input <file>     FASTA file with one or more alignments, each one ending with\n"
-"                  a line //. With -ms: ms (or scrm/msms) output.\n"
+"                  a line //. With -ms: ms (or scrm/msms) output. \"-\" = standard\n"
+"                  input, e.g.  ms 20 100 -t 5 | CoMuStats -input - -ms\n"
+"                  ms haplotypes may contain N (missing data).\n"
 "-ms               the input is in ms format (default: FASTA)\n"
 "-outgroup <i>     sequence i (1 = first) is the outgroup; \"last\" = the last one.\n"
 "                  Adds ThetaH, ThetaL, FuLiD and FuLiF. With -ms, alleles are\n"
@@ -294,14 +297,39 @@ static Options parseOptions(int argc, char **argv)
 /* Input                                                                     */
 /* ------------------------------------------------------------------------ */
 
+/* Reads lines; one line can be put back. Unlike seekg(), this also works when
+   the input is a pipe (-input -). */
+struct LineReader
+{
+  std::istream &in;
+  string pending;
+  bool havePending = false;
+  explicit LineReader(std::istream &s) : in(s) {}
+  bool get(string &line)
+  {
+    if (havePending)
+      {
+        line.swap(pending);
+        havePending = false;
+        return true;
+      }
+    return (bool)std::getline(in, line);
+  }
+  void unget(const string &line)
+  {
+    pending = line;
+    havePending = true;
+  }
+};
+
 /* Reads the next FASTA alignment (up to a line starting with // or to the end
    of the file). Returns false when there are no more alignments. */
-static bool readFasta(std::istream &in, vector<Fasta> &aln, long &lineNo)
+static bool readFasta(LineReader &in, vector<Fasta> &aln, long &lineNo)
 {
   aln.clear();
   string line, name, seq;
   bool inSeq = false;
-  while (std::getline(in, line))
+  while (in.get(line))
     {
       ++lineNo;
       string t = trim(line);
@@ -338,7 +366,7 @@ static bool readFasta(std::istream &in, vector<Fasta> &aln, long &lineNo)
    with 0 segregating sites gives nsam empty haplotypes. nsam is taken from the
    command line on the first line of the file, or from the first data set with
    segregating sites, or from -npop. Returns false at the end of the file. */
-static bool readMs(std::istream &in, vector<double> &pos, vector<string> &hap, unsigned &nsam,
+static bool readMs(LineReader &in, vector<double> &pos, vector<string> &hap, unsigned &nsam,
                    long &lineNo, bool &firstLine)
 {
   pos.clear();
@@ -346,7 +374,7 @@ static bool readMs(std::istream &in, vector<double> &pos, vector<string> &hap, u
   string line;
   bool started = false;
   long segsites = -1;
-  while (std::getline(in, line))
+  while (in.get(line))
     {
       ++lineNo;
       string t = trim(line);
@@ -381,14 +409,13 @@ static bool readMs(std::istream &in, vector<double> &pos, vector<string> &hap, u
             die("line " + std::to_string(lineNo) + ": " + std::to_string(pos.size()) +
                 " positions, but segsites is " + std::to_string(segsites));
           /* now the haplotypes: exactly nsam lines if nsam is known */
-          while ((nsam == 0 || hap.size() < nsam) && in.peek() != EOF)
+          while (nsam == 0 || hap.size() < nsam)
             {
-              std::streampos here = in.tellg();
-              if (!std::getline(in, line)) break;
+              if (!in.get(line)) break;
               t = trim(line);
-              if (t.empty() || (t[0] != '0' && t[0] != '1'))
+              if (t.empty() || (t[0] != '0' && t[0] != '1' && t[0] != 'N'))
                 {
-                  in.seekg(here);               /* not a haplotype: put it back */
+                  in.unget(line);               /* not a haplotype: put it back */
                   break;
                 }
               ++lineNo;
@@ -823,8 +850,13 @@ int main(int argc, char **argv)
 {
   std::ios::sync_with_stdio(false);
   Options o = parseOptions(argc, argv);
-  std::ifstream in(o.input);
-  if (!in.is_open()) die("cannot open file " + o.input);
+  std::ifstream file;
+  if (o.input != "-")
+    {
+      file.open(o.input);
+      if (!file.is_open()) die("cannot open file " + o.input);
+    }
+  LineReader in(o.input == "-" ? std::cin : file);
 
   double t0 = gettime();
   vector<string> headerNames;
