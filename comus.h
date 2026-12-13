@@ -24,7 +24,8 @@
 #define MAXTRIALS 500
 
 
-enum {PrBranch=1, PrNodeNum=2, PrLabel=4, PrAge=8, PrOmega=16} OutTreeOptions;
+enum OutTreeOpt {PrBranch=1, PrNodeNum=2, PrLabel=4, PrAge=8, PrOmega=16};
+extern enum OutTreeOpt OutTreeOptions;
 
 struct CommonInfo {
   char *z[2*NS-1], spname[NS][LSPNAME+1], daafile[96], cleandata, readpattern;
@@ -35,7 +36,8 @@ struct CommonInfo {
   char *siteID;    /* used if ncatG>1 */
   double *siterates;   /* rates for gamma or omega for site or branch-site models */
   double *omegaBS, *QfactorBS;     /* omega IDs for branch-site models */
-}  com;
+};
+extern struct CommonInfo com;
 
 struct devent {
   double time;
@@ -61,7 +63,8 @@ struct deventArray {
   double **mat;
   char detype;
   int id;
-} *pastEvents;
+};
+extern struct deventArray *pastEvents;
 
 struct c_params {
   int npop;
@@ -148,7 +151,8 @@ struct initial_params {
 
 struct TREEB {
   int nbranch, nnode, root, branches[NBRANCH][2], leaves, internalNodes;
-}  tree;
+};
+extern struct TREEB tree;
 
 
 struct TREEN {
@@ -160,7 +164,8 @@ struct TREEN {
   
   char *nodeStr, fossil;
   
-}  *nodes, *initialNodes;
+};
+extern struct TREEN *nodes, *initialNodes;
 
 
 /* struct SPECIES { */
@@ -221,7 +226,8 @@ struct GLOBAL{
 
   int printInSeparateFiles;
   
-} globalVar;
+};
+extern struct GLOBAL globalVar;
 
 
 
@@ -241,9 +247,9 @@ void speciationToCoalescentTimes(double theta, double scale);
 
 int OutTreeN (FILE *fout, int spnames, int printopt);
 
-struct params pars ;	
+extern struct params pars;
 
-struct params initial_pars;
+extern struct params initial_pars;
 
 void seedit( const char * ) ;
 

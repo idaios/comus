@@ -173,6 +173,17 @@ web:   http://pop-gen.eu/wordpress/software/comus-coalescent-of-multiple-species
 #include "nucmodels.h"
 #include "aamodels.h"
 #include "treefile.h"
+
+/* The global variables declared (extern) in comus.h are defined here,
+   exactly once. Defining them in the header broke the build with GCC >= 10. */
+enum OutTreeOpt OutTreeOptions;
+struct CommonInfo com;
+struct deventArray *pastEvents;
+struct TREEB tree;
+struct TREEN *nodes, *initialNodes;
+struct GLOBAL globalVar;
+struct params pars;
+struct params initial_pars;
 #include "twister.h"
 
 #define MAXSIZEMODELNAME  100
