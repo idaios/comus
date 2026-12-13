@@ -2766,7 +2766,19 @@ getpars(int argc, char *argv[], int *phowmany, FILE **CoalescentFile, char Coale
       argcheck( arg, argc, argv);
       if( argv[arg-1][2] == 'e' ){  /* command line seeds */
 	pars.commandlineseedflag = 1 ;
-	if( count == 0 ) nseeds = commandlineseed(argv+arg );
+	if( arg + 2 >= argc ) {   /* -seed needs three numbers, as in ms */
+	  fprintf(stderr, "-seed needs three numbers in the single species (ms) mode, e.g. -seed 1 2 3\n");
+	  exit(1);
+	}
+	if( count == 0 ) {
+	  nseeds = commandlineseed(argv+arg );
+	  /* Mutations use the Mersenne twister (rndu), which main() seeds from
+	     the clock. Seed it from the same three numbers, so that runs with
+	     the same -seed give the same output. */
+	  SetSeed( (unsigned long) atol(argv[arg]) * 1000003UL
+		   + (unsigned long) atol(argv[arg+1]) * 1009UL
+		   + (unsigned long) atol(argv[arg+2]) );
+	}
 	arg += nseeds ;
       }
       else {
