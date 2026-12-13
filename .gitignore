@@ -3,3 +3,9 @@
 seedms
 *.txt
 #*#
+# compiled programs: build them with make (see README.md)
+/comus
+/comus3
+/microsat
+/CoMuStats
+/CoMuStats2/CoMuStats
